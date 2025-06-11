@@ -359,6 +359,7 @@ void BareMetal::findMultilibs(const Driver &D, const llvm::Triple &Triple,
       Multilibs = Result.Multilibs;
     }
   }
+  // TODO : Implement MIPS multilibs
 }
 
 bool BareMetal::handlesTarget(const llvm::Triple &Triple) {
@@ -431,6 +432,15 @@ void BareMetal::AddClangSystemIncludeArgs(const ArgList &DriverArgs,
       llvm::sys::path::append(Dir, M.includeSuffix());
       llvm::sys::path::append(Dir, "include");
       addSystemInclude(DriverArgs, CC1Args, Dir.str());
+
+#ifdef LLVM_TARGET_VEMIPS
+      {
+        SmallString<128> Dir2(SysRoot);
+        llvm::sys::path::append(Dir2, M.includeSuffix());
+        llvm::sys::path::append(Dir2, "include_c");
+        addSystemInclude(DriverArgs, CC1Args, Dir2.str());
+      }
+#endif
     }
   }
 }
@@ -635,8 +645,23 @@ void baremetal::Linker::ConstructJob(Compilation &C, const JobAction &JA,
 
   const char *CRTBegin, *CRTEnd;
   if (NeedCRTs) {
-    if (!Args.hasArg(options::OPT_r))
+    if (!Args.hasArg(options::OPT_r)) {
+#if LLVM_TARGET_VEMIPS
+      const char *crt1 = nullptr;
+      if (!Args.hasArg(options::OPT_shared)) {
+        if (Args.hasArg(options::OPT_pg))
+          crt1 = "gcrt1.o";
+        else
+          crt1 = "crt1.o";
+      }
+      if (crt1)
+        CmdArgs.push_back(Args.MakeArgString(TC.GetFilePath(crt1)));
+
+      CmdArgs.push_back(Args.MakeArgString(TC.GetFilePath("crti.o")));
+#else
       CmdArgs.push_back(Args.MakeArgString(TC.GetFilePath("crt0.o")));
+#endif
+    }
     if (TC.hasValidGCCInstallation() || detectGCCToolchainAdjacent(D)) {
       auto RuntimeLib = TC.GetRuntimeLibType(Args);
       switch (RuntimeLib) {
@@ -655,6 +680,9 @@ void baremetal::Linker::ConstructJob(Compilation &C, const JobAction &JA,
       }
       CmdArgs.push_back(Args.MakeArgString(TC.GetFilePath(CRTBegin)));
     }
+
+    // Add crtfastmath.o if available and fast math is enabled.
+    TC.addFastMathRuntimeIfAvailable(Args, CmdArgs);
   }
 
   Args.addAllArgs(CmdArgs,
@@ -683,6 +711,9 @@ void baremetal::Linker::ConstructJob(Compilation &C, const JobAction &JA,
     CmdArgs.push_back("-lm");
   }
 
+  // Silence warnings when linking C code with a C++ '-stdlib' argument.
+  Args.ClaimAllArgs(options::OPT_stdlib_EQ);
+
   if (!Args.hasArg(options::OPT_nostdlib, options::OPT_nodefaultlibs)) {
     CmdArgs.push_back("--start-group");
     AddRunTimeLibs(TC, D, CmdArgs, Args);
@@ -695,6 +726,30 @@ void baremetal::Linker::ConstructJob(Compilation &C, const JobAction &JA,
   if ((TC.hasValidGCCInstallation() || detectGCCToolchainAdjacent(D)) &&
       NeedCRTs)
     CmdArgs.push_back(Args.MakeArgString(TC.GetFilePath(CRTEnd)));
+
+#if LLVM_TARGET_VEMIPS
+  if (!Args.hasArg(options::OPT_nostdlib, options::OPT_nostartfiles,
+                   options::OPT_r)) {
+    CmdArgs.push_back(Args.MakeArgString(TC.GetFilePath("crtn.o")));
+  }
+#endif
+
+  if (D.isUsingLTO()) {
+    assert(!Inputs.empty() && "Must have at least one input.");
+    // Find the first filename InputInfo object.
+    auto Input = llvm::find_if(
+        Inputs, [](const InputInfo &II) -> bool { return II.isFilename(); });
+    if (Input == Inputs.end())
+      // For a very rare case, all of the inputs to the linker are
+      // InputArg. If that happens, just use the first InputInfo.
+      Input = Inputs.begin();
+
+    addLTOOptions(TC, Args, CmdArgs, Output, *Input,
+                  D.getLTOMode() == LTOK_Thin);
+  }
+  if (TC.getTriple().isRISCV())
+    CmdArgs.push_back("-X");
+>>>>>>> d84a843b685b (Correcting MUSL-related build errors.)
 
   // The R_ARM_TARGET2 relocation must be treated as R_ARM_REL32 on arm*-*-elf
   // and arm*-*-eabi (the default is R_ARM_GOT_PREL, used on arm*-*-linux and
