@@ -95,6 +95,10 @@ function(add_lldb_library name)
   if(CLANG_LINK_CLANG_DYLIB)
     target_link_libraries(${name} PRIVATE clang-cpp)
   else()
+    if (WIN32 AND PARAM_SHARED)
+      target_link_libraries(${name} PRIVATE Bcrypt)
+    endif()
+
     target_link_libraries(${name} PRIVATE ${PARAM_CLANG_LIBS})
   endif()
 

@@ -29,7 +29,7 @@ if(LLVM_ENABLE_PIC)
       set(LTO_LIBRARY_TYPE MODULE)
       set(LTO_LIBRARY_NAME libLTO)
     else()
-      set(LTO_LIBRARY_TYPE SHARED)
+      set(LTO_LIBRARY_TYPE )
       set(LTO_LIBRARY_NAME LTO)
   endif()
 
