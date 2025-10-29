@@ -486,6 +486,9 @@ include(HandleLibCXXABI) # Setup the ABI library flags
 # so they don't get transformed into -Wno and -errors respectively.
 remove_flags(-Wno-pedantic -pedantic-errors -pedantic)
 
+# VEMIPS remove PIC
+remove_flags(-fPIC)
+
 # Required flags ==============================================================
 function(cxx_add_basic_build_flags target)
 
