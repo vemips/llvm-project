@@ -349,7 +349,11 @@ DwarfDebug::DwarfDebug(AsmPrinter *A)
   else if (TT.isOSAIX())
     DebuggerTuning = DebuggerKind::DBX;
   else
+#ifdef LLVM_TARGET_VEMIPS
+    DebuggerTuning = DebuggerKind::LLDB;
+#else
     DebuggerTuning = DebuggerKind::GDB;
+#endif
 
   if (DwarfInlinedStrings == Default)
     UseInlineStrings = TT.isNVPTX() || tuneForDBX();

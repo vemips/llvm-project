@@ -621,7 +621,11 @@ public:
 
   // Return the default debugger "tuning."
   virtual llvm::DebuggerKind getDefaultDebuggerTuning() const {
+#ifdef LLVM_TARGET_VEMIPS
+    return llvm::DebuggerKind::LLDB;
+#else
     return llvm::DebuggerKind::GDB;
+#endif
   }
 
   /// Does this toolchain supports given debug info option or not.
