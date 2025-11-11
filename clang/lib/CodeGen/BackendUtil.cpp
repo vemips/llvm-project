@@ -665,7 +665,23 @@ static OptimizationLevel mapToLevel(const CodeGenOptions &Opts) {
     }
 
   case 3:
+#if LLVM_TARGET_VEMIPS
+    switch (Opts.OptimizeSize) {
+    default:
+      llvm_unreachable("Invalid optimization level for size!");
+
+    case 0:
+      return OptimizationLevel::O3;
+
+    case 1:
+      return OptimizationLevel::O3s;
+
+    case 2:
+      return OptimizationLevel::O3z;
+    }
+#else
     return OptimizationLevel::O3;
+#endif
   }
 }
 

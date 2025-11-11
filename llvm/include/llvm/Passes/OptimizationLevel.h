@@ -23,6 +23,9 @@ namespace llvm {
 class OptimizationLevel final {
   unsigned SpeedLevel = 2;
   unsigned SizeLevel = 0;
+#if LLVM_TARGET_VEMIPS
+  constexpr
+#endif
   OptimizationLevel(unsigned SpeedLevel, unsigned SizeLevel)
       : SpeedLevel(SpeedLevel), SizeLevel(SizeLevel) {
     // Check that only valid combinations are passed.
@@ -30,8 +33,13 @@ class OptimizationLevel final {
            "Optimization level for speed should be 0, 1, 2, or 3");
     assert(SizeLevel <= 2 &&
            "Optimization level for size should be 0, 1, or 2");
+#if LLVM_TARGET_VEMIPS
+    assert((SizeLevel == 0 || SpeedLevel >= 2) &&
+           "Optimize for size should be encoded with speedup level >= 2");
+#else
     assert((SizeLevel == 0 || SpeedLevel == 2) &&
            "Optimize for size should be encoded with speedup level == 2");
+#endif
   }
 
 public:
@@ -107,6 +115,14 @@ public:
   /// execution time impact. You should expect this level to produce rather
   /// slow, but very small, code.
   LLVM_ABI static const OptimizationLevel Oz;
+
+#if LLVM_TARGET_VEMIPS
+  LLVM_ABI static const OptimizationLevel O3s;
+  LLVM_ABI static const OptimizationLevel O3z;
+
+  LLVM_ABI static const OptimizationLevel O2s;
+  LLVM_ABI static const OptimizationLevel O2z;
+#endif
 
   bool isOptimizingForSpeed() const { return SizeLevel == 0 && SpeedLevel > 0; }
 

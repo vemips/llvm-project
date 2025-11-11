@@ -157,7 +157,11 @@ compileFIR(const mlir::PassPipelineCLParser &passPipeline) {
     if (mlir::failed(passPipeline.addToPipeline(pm, errorHandler)))
       return mlir::failure();
   } else {
+#if LLVM_TARGET_VEMIPS
+    MLIRToLLVMPassPipelineConfig config(llvm::OptimizationLevel::Os);
+#else
     MLIRToLLVMPassPipelineConfig config(llvm::OptimizationLevel::O2);
+#endif
     config.EnableOpenMP = true;  // assume the input contains OpenMP
     config.AliasAnalysis = enableAliasAnalysis && !testGeneratorMode;
     if (codeGenLLVM) {

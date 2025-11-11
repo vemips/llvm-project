@@ -319,10 +319,18 @@ static void runNewPMPasses(const Config &Conf, Module &Mod, TargetMachine *TM,
     OL = OptimizationLevel::O1;
     break;
   case 2:
+#if LLVM_TARGET_VEMIPS
+    OL = OptimizationLevel::Os;
+#else
     OL = OptimizationLevel::O2;
+#endif
     break;
   case 3:
+#if LLVM_TARGET_VEMIPS
+    OL = OptimizationLevel::O3s;
+#else
     OL = OptimizationLevel::O3;
+#endif
     break;
   }
 

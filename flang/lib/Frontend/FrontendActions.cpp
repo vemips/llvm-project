@@ -591,9 +591,17 @@ mapToLevel(const Fortran::frontend::CodeGenOptions &opts) {
   case 1:
     return llvm::OptimizationLevel::O1;
   case 2:
+#if LLVM_TARGET_VEMIPS
+    return llvm::OptimizationLevel::Os;
+#else
     return llvm::OptimizationLevel::O2;
+#endif
   case 3:
+#if LLVM_TARGET_VEMIPS
+    return llvm::OptimizationLevel::O3s;
+#else
     return llvm::OptimizationLevel::O3;
+#endif
   }
 }
 

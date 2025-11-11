@@ -22,6 +22,20 @@ const OptimizationLevel OptimizationLevel::O2 = {
 const OptimizationLevel OptimizationLevel::O3 = {
     /*SpeedLevel*/ 3,
     /*SizeLevel*/ 0};
+#if LLVM_TARGET_VEMIPS
+const OptimizationLevel OptimizationLevel::O2s = {
+    /*SpeedLevel*/ 2,
+    /*SizeLevel*/ 1};
+const OptimizationLevel OptimizationLevel::O2z = {
+    /*SpeedLevel*/ 2,
+    /*SizeLevel*/ 2};
+const OptimizationLevel OptimizationLevel::O3s = {
+    /*SpeedLevel*/ 3,
+    /*SizeLevel*/ 1};
+const OptimizationLevel OptimizationLevel::O3z = {
+    /*SpeedLevel*/ 3,
+    /*SizeLevel*/ 2};
+#endif
 const OptimizationLevel OptimizationLevel::Os = {
     /*SpeedLevel*/ 2,
     /*SizeLevel*/ 1};

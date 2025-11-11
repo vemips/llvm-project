@@ -82,9 +82,17 @@ OptimizationLevel getOptLevel(unsigned OptLevel) {
   case 1:
     return OptimizationLevel::O1;
   case 2:
+#if LLVM_TARGET_VEMIPS
+    return OptimizationLevel::Os;
+#else
     return OptimizationLevel::O2;
+#endif
   case 3:
+#if LLVM_TARGET_VEMIPS
+    return OptimizationLevel::O3s;
+#else
     return OptimizationLevel::O3;
+#endif
   }
   llvm_unreachable("Invalid optimization level");
 }

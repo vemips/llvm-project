@@ -239,7 +239,11 @@ void MipsSubtarget::getCriticalPathRCs(RegClassVector &CriticalPathRCs) const {
 }
 
 CodeGenOptLevel MipsSubtarget::getOptLevelToEnablePostRAScheduler() const {
+#if LLVM_TARGET_VEMIPS
+  return CodeGenOptLevel::Default;
+#else
   return CodeGenOptLevel::Aggressive;
+#endif
 }
 
 MipsSubtarget &

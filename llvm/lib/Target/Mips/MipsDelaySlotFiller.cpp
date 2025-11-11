@@ -62,13 +62,13 @@ static cl::opt<bool> DisableDelaySlotFiller(
 
 static cl::opt<bool> DisableForwardSearch(
   "disable-mips-df-forward-search",
-  cl::init(true),
+  cl::init(LLVM_IFELSE_TARGET_VEMIPS(false, true)),
   cl::desc("Disallow MIPS delay filler to search forward."),
   cl::Hidden);
 
 static cl::opt<bool> DisableSuccBBSearch(
   "disable-mips-df-succbb-search",
-  cl::init(true),
+  cl::init(LLVM_IFELSE_TARGET_VEMIPS(false, true)),
   cl::desc("Disallow MIPS delay filler to search successor basic blocks."),
   cl::Hidden);
 

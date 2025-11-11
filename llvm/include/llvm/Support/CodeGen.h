@@ -101,6 +101,10 @@ namespace llvm {
   inline std::optional<CodeGenOptLevel> parseLevel(char C) {
     if (C < '0')
       return std::nullopt;
+#if LLVM_TARGET_VEMIPS
+    else if (C == 's' || C == 'z')
+      return getLevel(2);
+#endif
     return getLevel(static_cast<int>(C - '0'));
   }
   } // namespace CodeGenOpt

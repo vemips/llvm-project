@@ -666,13 +666,21 @@ PassBuilder::buildFunctionSimplificationPipeline(OptimizationLevel Level,
 
   // Disable header duplication in loop rotation at -Oz.
   LPM1.addPass(LoopRotatePass(EnableLoopHeaderDuplication ||
+#if LLVM_TARGET_VEMIPS
+                                  Level.getSizeLevel() < 2,
+#else
                                   Level != OptimizationLevel::Oz,
+#endif
                               isLTOPreLink(Phase)));
   // TODO: Investigate promotion cap for O1.
   LPM1.addPass(LICMPass(PTO.LicmMssaOptCap, PTO.LicmMssaNoAccForPromotionCap,
                         /*AllowSpeculation=*/true));
   LPM1.addPass(
+#if LLVM_TARGET_VEMIPS
+      SimpleLoopUnswitchPass(/* NonTrivial */ Level.getSpeedupLevel() >= 3 && Level.getSizeLevel() < 2));
+#else
       SimpleLoopUnswitchPass(/* NonTrivial */ Level == OptimizationLevel::O3));
+#endif
   if (EnableLoopFlatten)
     LPM1.addPass(LoopFlattenPass());
 
@@ -681,8 +689,12 @@ PassBuilder::buildFunctionSimplificationPipeline(OptimizationLevel Level,
 
   {
     ExtraLoopPassManager<ShouldRunExtraSimpleLoopUnswitch> ExtraPasses;
+#if LLVM_TARGET_VEMIPS
+    ExtraPasses.addPass(SimpleLoopUnswitchPass(/* NonTrivial */ Level.getSpeedupLevel() >= 3 && Level.getSizeLevel() < 2));
+#else
     ExtraPasses.addPass(SimpleLoopUnswitchPass(/* NonTrivial */ Level ==
                                                OptimizationLevel::O3));
+#endif
     LPM2.addPass(std::move(ExtraPasses));
   }
 
@@ -834,7 +846,11 @@ void PassBuilder::addPostPGOLoopRotation(ModulePassManager &MPM,
     MPM.addPass(createModuleToFunctionPassAdaptor(
         createFunctionToLoopPassAdaptor(
             LoopRotatePass(EnableLoopHeaderDuplication ||
+#if LLVM_TARGET_VEMIPS
+                           Level.getSizeLevel() < 2),
+#else
                            Level != OptimizationLevel::Oz),
+#endif
             /*UseMemorySSA=*/false,
             /*UseBlockFrequencyInfo=*/false),
         PTO.EagerlyInvalidateAnalyses));
@@ -975,7 +991,7 @@ PassBuilder::buildInlinerPipeline(OptimizationLevel Level,
   // When at O3 add argument promotion to the pass pipeline.
   // FIXME: It isn't at all clear why this should be limited to O3.
 #if LLVM_TARGET_VEMIPS
-  if (Level == OptimizationLevel::O2 || Level == OptimizationLevel::O3)
+  if (Level.getSpeedupLevel() >= 2)
 #else
   if (Level == OptimizationLevel::O3)
 #endif
@@ -983,7 +999,11 @@ PassBuilder::buildInlinerPipeline(OptimizationLevel Level,
 
   // Try to perform OpenMP specific optimizations. This is a (quick!) no-op if
   // there are no OpenMP runtime calls present in the module.
+#if LLVM_TARGET_VEMIPS
+  if (Level.getSpeedupLevel() >= 2)
+#else
   if (Level == OptimizationLevel::O2 || Level == OptimizationLevel::O3)
+#endif
     MainCGPipeline.addPass(OpenMPOptCGSCCPass(Phase));
 
   invokeCGSCCOptimizerLateEPCallbacks(MainCGPipeline, Level);
@@ -1125,7 +1145,11 @@ PassBuilder::buildModuleSimplificationPipeline(OptimizationLevel Level,
     EarlyFPM.addPass(SimplifyCFGPass());
     EarlyFPM.addPass(SROAPass(SROAOptions::ModifyCFG));
     EarlyFPM.addPass(EarlyCSEPass());
+#if LLVM_TARGET_VEMIPS
+    if (Level.getSpeedupLevel() >= 3 && Level.getSizeLevel() < 2)
+#else
     if (Level == OptimizationLevel::O3)
+#endif
       EarlyFPM.addPass(CallSiteSplittingPass());
     MPM.addPass(createModuleToFunctionPassAdaptor(
         std::move(EarlyFPM), PTO.EagerlyInvalidateAnalyses));
@@ -1172,8 +1196,12 @@ PassBuilder::buildModuleSimplificationPipeline(OptimizationLevel Level,
   // years, it should be re-analyzed.
   MPM.addPass(IPSCCPPass(
               IPSCCPOptions(/*AllowFuncSpec=*/
+#if LLVM_TARGET_VEMIPS
+                            !Level.isOptimizingForSize() &&
+#else
                             Level != OptimizationLevel::Os &&
                             Level != OptimizationLevel::Oz &&
+#endif
                             !isLTOPreLink(Phase))));
 
   // Attach metadata to indirect call sites indicating the set of functions
@@ -1353,8 +1381,12 @@ void PassBuilder::addVectorPasses(OptimizationLevel Level,
     LoopPassManager LPM;
     LPM.addPass(LICMPass(PTO.LicmMssaOptCap, PTO.LicmMssaNoAccForPromotionCap,
                          /*AllowSpeculation=*/true));
+#if LLVM_TARGET_VEMIPS
+    LPM.addPass(SimpleLoopUnswitchPass(/* NonTrivial */ Level.getSpeedupLevel() >= 3 && Level.getSizeLevel() < 2));
+#else
     LPM.addPass(SimpleLoopUnswitchPass(/* NonTrivial */ Level ==
                                        OptimizationLevel::O3));
+#endif
     ExtraPasses.addPass(
         createFunctionToLoopPassAdaptor(std::move(LPM), /*UseMemorySSA=*/true,
                                         /*UseBlockFrequencyInfo=*/true));
@@ -1525,7 +1557,11 @@ PassBuilder::buildModuleOptimizationPipeline(OptimizationLevel Level,
 
   // CHR pass should only be applied with the profile information.
   // The check is to check the profile summary information in CHR.
+#if LLVM_TARGET_VEMIPS
+  if (EnableCHR && Level.getSpeedupLevel() >= 2)
+#else
   if (EnableCHR && Level == OptimizationLevel::O3)
+#endif
     OptimizePM.addPass(ControlHeightReductionPass());
 
   // FIXME: We need to run some loop optimizations to re-rotate loops after
@@ -1541,7 +1577,11 @@ PassBuilder::buildModuleOptimizationPipeline(OptimizationLevel Level,
   // First rotate loops that may have been un-rotated by prior passes.
   // Disable header duplication at -Oz.
   LPM.addPass(LoopRotatePass(EnableLoopHeaderDuplication ||
+#if LLVM_TARGET_VEMIPS
+                                 Level.getSizeLevel() < 2,
+#else
                                  Level != OptimizationLevel::Oz,
+#endif
                              LTOPreLink));
   // Some loops may have become dead by now. Try to delete them.
   // FIXME: see discussion in https://reviews.llvm.org/D112851,
@@ -1928,8 +1968,12 @@ PassBuilder::buildLTODefaultPipeline(OptimizationLevel Level,
     // opens opportunities for globalopt (and inlining) by substituting function
     // pointers passed as arguments to direct uses of functions.
     MPM.addPass(IPSCCPPass(IPSCCPOptions(/*AllowFuncSpec=*/
+#if LLVM_TARGET_VEMIPS
+                                         !Level.isOptimizingForSize())));
+#else
                                          Level != OptimizationLevel::Os &&
                                          Level != OptimizationLevel::Oz)));
+#endif
 
     // Attach metadata to indirect call sites indicating the set of functions
     // they may target at run-time. This should follow IPSCCP.

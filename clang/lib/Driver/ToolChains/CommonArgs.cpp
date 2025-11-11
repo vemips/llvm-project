@@ -98,6 +98,12 @@ static bool useFramePointerForTargetByDefault(const llvm::opt::ArgList &Args,
   case llvm::Triple::loongarch32:
   case llvm::Triple::loongarch64:
   case llvm::Triple::m68k:
+#if LLVM_TARGET_VEMIPS
+  case llvm::Triple::mips64:
+  case llvm::Triple::mips64el:
+  case llvm::Triple::mips:
+  case llvm::Triple::mipsel:
+#endif
     return !clang::driver::tools::areOptimizationsEnabled(Args);
   default:
     break;
@@ -251,8 +257,10 @@ getFramePointerKind(const llvm::opt::ArgList &Args,
                    clang::driver::options::OPT_fomit_frame_pointer, DefaultFP);
 
   bool DefaultLeafFP =
-      useLeafFramePointerForTargetByDefault(Triple) ||
-      (EnableFP && framePointerImpliesLeafFramePointer(Args, Triple));
+      EnableFP && (
+        useLeafFramePointerForTargetByDefault(Triple) ||
+        framePointerImpliesLeafFramePointer(Args, Triple)
+      );
   bool EnableLeafFP = Args.hasFlag(
       clang::driver::options::OPT_mno_omit_leaf_frame_pointer,
       clang::driver::options::OPT_momit_leaf_frame_pointer, DefaultLeafFP);

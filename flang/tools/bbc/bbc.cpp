@@ -521,7 +521,11 @@ static llvm::LogicalResult convertFortranSourceToMLIR(
     if (emitFIR && useHLFIR) {
       // lower HLFIR to FIR
       fir::createHLFIRToFIRPassPipeline(pm, enableOpenMP,
+#if LLVM_TARGET_VEMIPS
+                                        llvm::OptimizationLevel::Os);
+#else
                                         llvm::OptimizationLevel::O2);
+#endif
       if (mlir::failed(pm.run(mlirModule))) {
         llvm::errs() << "FATAL: lowering from HLFIR to FIR failed";
         return mlir::failure();
@@ -535,7 +539,11 @@ static llvm::LogicalResult convertFortranSourceToMLIR(
     pm.addPass(std::make_unique<Fortran::lower::VerifierPass>());
 
     // Add O2 optimizer pass pipeline.
+#if LLVM_TARGET_VEMIPS
+    MLIRToLLVMPassPipelineConfig config(llvm::OptimizationLevel::Os);
+#else
     MLIRToLLVMPassPipelineConfig config(llvm::OptimizationLevel::O2);
+#endif
     if (enableOpenMP)
       config.EnableOpenMP = true;
     config.NSWOnLoopVarInc = !integerWrapAround;

@@ -267,7 +267,11 @@ void createHLFIRToFIRPassPipeline(mlir::PassManager &pm, bool enableOpenMP,
     addNestedPassToAllTopLevelOperations<PassConstructor>(
         pm, hlfir::createInlineHLFIRAssign);
 
+#if LLVM_TARGET_VEMIPS
+    if (optLevel.getSpeedupLevel() >= 3) {
+#else
     if (optLevel == llvm::OptimizationLevel::O3) {
+#endif
       addNestedPassToAllTopLevelOperations<PassConstructor>(
           pm, hlfir::createInlineHLFIRCopyIn);
     }

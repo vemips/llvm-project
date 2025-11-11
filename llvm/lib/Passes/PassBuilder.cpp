@@ -615,6 +615,12 @@ static std::optional<OptimizationLevel> parseOptLevel(StringRef S) {
       .Case("O1", OptimizationLevel::O1)
       .Case("O2", OptimizationLevel::O2)
       .Case("O3", OptimizationLevel::O3)
+#if LLVM_TARGET_VEMIPS
+      .Case("O2s", OptimizationLevel::O2s)
+      .Case("O2z", OptimizationLevel::O2z)
+      .Case("O3s", OptimizationLevel::O3s)
+      .Case("O3z", OptimizationLevel::O3z)
+#endif
       .Case("Os", OptimizationLevel::Os)
       .Case("Oz", OptimizationLevel::Oz)
       .Default(std::nullopt);
@@ -706,6 +712,7 @@ Expected<LoopUnrollOptions> parseLoopUnrollOptions(StringRef Params) {
     std::tie(ParamName, Params) = Params.split(';');
     std::optional<OptimizationLevel> OptLevel = parseOptLevel(ParamName);
     // Don't accept -Os/-Oz.
+    // TODO VEMIPS : presently we don't get loop unrolling because of this
     if (OptLevel && !OptLevel->isOptimizingForSize()) {
       UnrollOpts.setOptLevel(OptLevel->getSpeedupLevel());
       continue;
@@ -1790,8 +1797,13 @@ static void setupOptionsForPipelineAlias(PipelineTuningOptions &PTO,
   // This is consistent with old pass manager invoked via opt, but
   // inconsistent with clang. Clang doesn't enable loop vectorization
   // but does enable slp vectorization at Oz.
+#if LLVM_TARGET_VEMIPS
+  PTO.LoopVectorization = L.getSpeedupLevel() > 1 && L.getSizeLevel() < 2;
+  PTO.SLPVectorization = L.getSpeedupLevel() > 1 && L.getSizeLevel() < 2;
+#else
   PTO.LoopVectorization = L.getSpeedupLevel() > 1 && L != OptimizationLevel::Oz;
   PTO.SLPVectorization = L.getSpeedupLevel() > 1 && L != OptimizationLevel::Oz;
+#endif
 }
 
 Error PassBuilder::parseModulePass(ModulePassManager &MPM,

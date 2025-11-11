@@ -102,7 +102,11 @@ polly::buildCanonicalicationPassesForNPM(llvm::ModulePassManager &MPM,
   FPM.addPass(ReassociatePass());
   {
     LoopPassManager LPM;
+#if LLVM_TARGET_VEMIPS
+    LPM.addPass(LoopRotatePass(Level.getSizeLevel() < 2));
+#else
     LPM.addPass(LoopRotatePass(Level != OptimizationLevel::Oz));
+#endif
     FPM.addPass(createFunctionToLoopPassAdaptor<LoopPassManager>(
         std::move(LPM), /*UseMemorySSA=*/false,
         /*UseBlockFrequencyInfo=*/false));

@@ -46,7 +46,21 @@ static std::optional<OptimizationLevel> mapToLevel(unsigned optLevel,
     }
     break;
   case 3:
+#if LLVM_TARGET_VEMIPS
+    switch (sizeLevel) {
+    case 0:
+      return OptimizationLevel::O3;
+
+    case 1:
+      return OptimizationLevel::O3s;
+
+    case 2:
+      return OptimizationLevel::O3z;
+    }
+    break;
+#else
     return OptimizationLevel::O3;
+#endif
   }
   return std::nullopt;
 }
