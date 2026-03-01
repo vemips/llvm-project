@@ -125,3 +125,19 @@ function(find_compiler_rt_library name variable)
   endif()
   set(${variable} "${COMPILER_RT_LIBRARY_${name}_${target}}" PARENT_SCOPE)
 endfunction()
+
+# VEMIPS
+# This is a bit of a hack - it's just meant to make sure that the intermediate directory
+# is being set so the drive root isn't used for intermediate libs.
+if(NOT LLVM_LIBRARY_OUTPUT_INTDIR)
+  if(CMAKE_CURRENT_BINARY_DIR AND CMAKE_CFG_INTDIR)
+    set(LLVM_LIBRARY_OUTPUT_INTDIR ${CMAKE_CURRENT_BINARY_DIR}/${CMAKE_CFG_INTDIR}/lib${LLVM_LIBDIR_SUFFIX})
+  elseif(CMAKE_BINARY_DIR AND CMAKE_CFG_INTDIR)
+    set(LLVM_LIBRARY_OUTPUT_INTDIR ${CMAKE_BINARY_DIR}/${CMAKE_CFG_INTDIR}/lib${LLVM_LIBDIR_SUFFIX})
+  elseif(LLVM_BINARY_DIR AND CMAKE_CFG_INTDIR)
+    set(LLVM_LIBRARY_OUTPUT_INTDIR ${LLVM_BINARY_DIR}/${CMAKE_CFG_INTDIR}/lib${LLVM_LIBDIR_SUFFIX})
+  elseif(LLVM_LIBRARY_DIR)
+    set(LLVM_LIBRARY_OUTPUT_INTDIR ${LLVM_LIBRARY_DIR})
+  endif()
+endif()
+# ~VEMIPS
